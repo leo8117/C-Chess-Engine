@@ -1,140 +1,111 @@
-#include "board.h"
-#include <stdio.h>
-#include <ctype.h>     // For toupper()
-#include <string.h>    // For memset()
+#ifndef APSC143__BOARD_H
+#define APSC143__BOARD_H
 
-const char *player_string(enum chess_player player)
+#include <stdint.h>
+#include <stdbool.h>
+
+// --- Piece Value Definitions for 2D Array ---
+// 0 = Empty
+#define EMPTY 0
+
+// White Pieces (1-6)
+#define W_PAWN   1
+#define W_KNIGHT 2
+#define W_BISHOP 3
+#define W_ROOK   4
+#define W_QUEEN  5
+#define W_KING   6
+
+// Black Pieces (7-12)
+#define B_PAWN   7
+#define B_KNIGHT 8
+#define B_BISHOP 9
+#define B_ROOK   10
+#define B_QUEEN  11
+#define B_KING   12
+
+enum chess_player
 {
-    switch (player)
-    {
-    case PLAYER_WHITE:
-        return "white";
-    case PLAYER_BLACK:
-        return "black";
-    }
-}
+    PLAYER_WHITE,
+    PLAYER_BLACK,
+};
 
-const char *piece_string(enum chess_piece piece)
+// Gets a lowercase string denoting the player.
+const char *player_string(enum chess_player player);
+
+enum chess_piece
 {
-    switch (piece)
-    {
-    case PIECE_PAWN:
-        return "pawn";
-    case PIECE_KNIGHT:
-        return "knight";
-    case PIECE_BISHOP:
-        return "bishop";
-    case PIECE_ROOK:
-        return "rook";
-    case PIECE_QUEEN:
-        return "queen";
-    case PIECE_KING:
-        return "king";
-    }
-}
+    PIECE_PAWN,
+    PIECE_KNIGHT,
+    PIECE_BISHOP,
+    PIECE_ROOK,
+    PIECE_QUEEN,
+    PIECE_KING,
+};
 
-void board_initialize(struct chess_board *board)
+// Gets a lowercase string denoting the piece type.
+const char *piece_string(enum chess_piece piece);
+
+struct chess_board
 {
-    // Clear the entire board
-    memset(board->squares, SQUARE_EMPTY, sizeof(board->squares));
+    enum chess_player next_move_player;
 
-    // WHITE - Rank 1 (back rank)
-    board->squares[0]  = WHITE_ROOK;    // a1
-    board->squares[1]  = WHITE_KNIGHT;
-    board->squares[2]  = WHITE_BISHOP;
-    board->squares[3]  = WHITE_QUEEN;
-    board->squares[4]  = WHITE_KING;
-    board->squares[5]  = WHITE_BISHOP;
-    board->squares[6]  = WHITE_KNIGHT;
-    board->squares[7]  = WHITE_ROOK;    // h1
+    //2D Array representation [rank][file]
+    //rank 0 = Rank 1, rank 7 = Rank 8
+    //file 0 = File a, file 7 = File h
+    int8_t squares[8][8];
 
-    // WHITE - Rank 2 (pawns)
-    for (int i = 0; i < 8; i++) {
-        board->squares[8 + i] = WHITE_PAWN;     // a2 to h2
-    }
+    // Castling availability flags
+    bool white_can_castle_short; //King-side (O-O)
+    bool white_can_castle_long;  //Queen-side (O-O-O)
+    bool black_can_castle_short;
+    bool black_can_castle_long;
 
-    // BLACK - Rank 7 (pawns) — THIS IS THE CRITICAL LINE
-    for (int i = 0; i < 8; i++) {
-        board->squares[48 + i] = BLACK_PAWN;    // a7=49, b7=50, ..., h7=56
-    }
+    //Target file for en passant capture (-1 if none)
+    //Only valid if the previous move was a pawn moving two squares forward.
+    int8_t en_passant_target_file; 
+};
 
-    // BLACK - Rank 8 (back rank)
-    board->squares[56] = BLACK_ROOK;    // a8
-    board->squares[57] = BLACK_KNIGHT;
-    board->squares[58] = BLACK_BISHOP;
-    board->squares[59] = BLACK_QUEEN;
-    board->squares[60] = BLACK_KING;
-    board->squares[61] = BLACK_BISHOP;
-    board->squares[62] = BLACK_KNIGHT;
-    board->squares[63] = BLACK_ROOK;    // h8
-
-    // Game state
-    board->next_move_player = PLAYER_WHITE;
-
-    board->castling_white_kingside   = true;
-    board->castling_white_queenside  = true;
-    board->castling_black_kingside   = true;
-    board->castling_black_queenside  = true;
-
-    board->en_passant_square = -1;
-    board->halfmove_clock    = 0;
-    board->fullmove_number   = 1;
-}
-
-void board_complete_move(const struct chess_board *board, struct chess_move *move)
+struct chess_move
 {
-    // TODO: complete the move.
-}
+    enum chess_piece piece_type;
 
-void board_apply_move(struct chess_board *board, const struct chess_move *move)
-{
-    // TODO: apply a completed move to the board.
+    // Coordinates are 0-7. 
+    // -1 indicates the value is unknown (incomplete move input).
+    int8_t from_rank;
+    int8_t from_file;
+    
+    int8_t to_rank;
+    int8_t to_file;
 
-    // The final step is to update the the turn of players in the board state.
-    switch (board->next_move_player)
-    {
-    case PLAYER_WHITE:
-        board->next_move_player = PLAYER_BLACK;
-        break;
-    case PLAYER_BLACK:
-        board->next_move_player = PLAYER_WHITE;
-        break;
-    }
-}
+    // Flags for special moves
+    bool is_capture;        // Input contained 'x'
+    bool is_short_castle;   // Input was O-O
+    bool is_long_castle;    // Input was O-O-O
+    
+    // For pawn promotion (e.g., e8=Q). 
+    // If no promotion, this can be a default value or ignored.
+    enum chess_piece promote_type; 
+};
 
-// Helper: Get char for piece ('P' white pawn, 'p' black pawn, '.' empty)
-static char get_piece_char(int8_t p)
-{
-    if (p == SQUARE_EMPTY) return '.';
-    int abs_p = (p > 0) ? p : -p;
-    char c = '\0';
-    switch (abs_p) {
-        case 1: c = 'p'; break;
-        case 2: c = 'n'; break;
-        case 3: c = 'b'; break;
-        case 4: c = 'r'; break;
-        case 5: c = 'q'; break;
-        case 6: c = 'k'; break;
-    }
-    return (p > 0) ? toupper(c) : c;
-}
+// Initializes the state of the board for a new chess game.
+void board_initialize(struct chess_board *board);
 
-void board_print(const struct chess_board *board)
-{
-    printf("Initial Chess Board:\n");
-    for (int rank = 7; rank >= 0; --rank) {
-        printf("%d ", rank + 1);
-        for (int file = 0; file < 8; ++file) {
-            int sq = rank * 8 + file;
-            printf("%c ", get_piece_char(board->squares[sq]));
-        }
-        printf("\n");
-    }
-    printf("  a b c d e f g h\n\n");
-    printf("White to move. All castling available.\n\n");
-}
+// Determine which piece is moving, and complete the move data accordingly.
+// Panics if there is no piece which can make the specified move, or if there
+// are multiple possible pieces.
+void board_complete_move(const struct chess_board *board, struct chess_move *move);
 
-void board_summarize(const struct chess_board *board)
-{
-    // TODO: print the state of the game.
-}
+// Apply move to the board. The move must already be complete, i.e., the initial
+// square must be known. Panics if the move is not legal in the current board
+// position.
+void board_apply_move(struct chess_board *board, const struct chess_move *move);
+
+// Classify the state of the board, printing one of the following:
+// - game incomplete
+// - white wins by checkmate
+// - black wins by checkmate
+// - draw by stalemate
+void board_summarize(const struct chess_board *board);
+
+#endif
