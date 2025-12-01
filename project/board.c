@@ -55,7 +55,7 @@ void board_initialize(struct chess_board *board)
 
     // BLACK - Rank 7 (pawns) — THIS IS THE CRITICAL LINE
     for (int i = 0; i < 8; i++) {
-        board->squares[48 + i] = BLACK_PAWN;    // a7=40, b7=41, ..., h7=47
+        board->squares[48 + i] = BLACK_PAWN;    // a7=49, b7=50, ..., h7=56
     }
 
     // BLACK - Rank 8 (back rank)
