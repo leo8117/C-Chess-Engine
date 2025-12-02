@@ -1,28 +1,7 @@
 #ifndef APSC143__BOARD_H
 #define APSC143__BOARD_H
 
-#include <stdint.h>
 #include <stdbool.h>
-
-// --- Piece Value Definitions for 2D Array ---
-// 0 = Empty
-#define EMPTY 0
-
-// White Pieces (1-6)
-#define W_PAWN   1
-#define W_KNIGHT 2
-#define W_BISHOP 3
-#define W_ROOK   4
-#define W_QUEEN  5
-#define W_KING   6
-
-// Black Pieces (7-12)
-#define B_PAWN   7
-#define B_KNIGHT 8
-#define B_BISHOP 9
-#define B_ROOK   10
-#define B_QUEEN  11
-#define B_KING   12
 
 enum chess_player
 {
@@ -48,44 +27,43 @@ const char *piece_string(enum chess_piece piece);
 
 struct chess_board
 {
-    enum chess_player next_move_player;
+    enum chess_player next_move_player;   // whose turn it is
 
-    //2D Array representation [rank][file]
-    //rank 0 = Rank 1, rank 7 = Rank 8
-    //file 0 = File a, file 7 = File h
-    int8_t squares[8][8];
+    // 8x8 board, [row][column], row 0 = rank 1, col 0 = file a
+    char squares[8][8];
 
-    // Castling availability flags
-    bool white_can_castle_short; //King-side (O-O)
-    bool white_can_castle_long;  //Queen-side (O-O-O)
-    bool black_can_castle_short;
-    bool black_can_castle_long;
+    // castling rights
+    bool castleWhiteKingside;
+    bool castleWhiteQueenside;
+    bool castleBlackKingside;
+    bool castleBlackQueenside;
 
-    //Target file for en passant capture (-1 if none)
-    //Only valid if the previous move was a pawn moving two squares forward.
-    int8_t en_passant_target_file; 
+    // en passant file (0–7) or -1 if none
+    int enPassant;
+
+    // TODO: what other fields are needed?
 };
 
 struct chess_move
 {
     enum chess_piece piece_type;
 
-    // Coordinates are 0-7. 
-    // -1 indicates the value is unknown (incomplete move input).
-    int8_t from_rank;
-    int8_t from_file;
-    
-    int8_t to_rank;
-    int8_t to_file;
+    // starting square (-1 means "unknown" before completion)
+    int initialColumn;
+    int initialRow;
 
-    // Flags for special moves
-    bool is_capture;        // Input contained 'x'
-    bool is_short_castle;   // Input was O-O
-    bool is_long_castle;    // Input was O-O-O
-    
-    // For pawn promotion (e.g., e8=Q). 
-    // If no promotion, this can be a default value or ignored.
-    enum chess_piece promote_type; 
+    // destination square
+    int newColumn;
+    int newRow;
+
+    bool capturePiece;                 // true if this move is a capture
+    bool promotion;                    // true if this move promotes a pawn
+    enum chess_piece promotion_piece;  // what the pawn becomes if promoting
+
+    bool castle;                       // true if this is a castling move
+    bool enPassant;                    // true if capture is en passant (not fully used yet)
+
+    // TODO: what other fields are needed?
 };
 
 // Initializes the state of the board for a new chess game.
@@ -107,5 +85,8 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move);
 // - black wins by checkmate
 // - draw by stalemate
 void board_summarize(const struct chess_board *board);
+
+// Prints the board (for debugging / seeing moves update)
+void board_print(const struct chess_board *board);
 
 #endif
