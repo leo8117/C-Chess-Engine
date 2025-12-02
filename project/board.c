@@ -553,11 +553,14 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
     // Very simple: we reset enPassant each move (no full en passant support here)
     (*board).enPassant = -1;
 
-    // Switch turn
-    if ((*board).next_move_player == PLAYER_WHITE) {
-        (*board).next_move_player = PLAYER_BLACK;
-    } else {
-        (*board).next_move_player = PLAYER_WHITE;
+    switch ((*board).next_move_player)
+    {
+        case PLAYER_WHITE:
+            (*board).next_move_player = PLAYER_BLACK;
+            break;
+        case PLAYER_BLACK:
+            (*board).next_move_player = PLAYER_WHITE;
+            break;
     }
 }
 
@@ -571,6 +574,7 @@ void board_summarize(const struct chess_board *board)
     } else {
         printf("game incomplete - black to move\n");
     }
+    //need check, checkmate, stalemate
 
     //The rest is bonus
 }
