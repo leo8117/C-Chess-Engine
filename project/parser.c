@@ -2,24 +2,21 @@
 #include "panic.h"
 #include <stdio.h>
 
-// STRICTLY COMPLIANT: No <ctype.h>, no <string.h>, no <stdlib.h>
-// Only uses getc(), ungetc(), and panicf().
-
 bool parse_move(struct chess_move *move)
 {
     char c;
 
-    // 1. Skip whitespace (leading spaces)
+    // 1. Skip whitespace (leading spaces, tabs, newlines if mixed)
     do {
         c = getc(stdin);
-    } while (c == ' ');
+    } while (c == ' ' || c == '\t');
 
     // 2. Check for End of Input
     if (c == '\n' || c == '\r' || c == EOF) {
         return false;
     }
 
-    // 3. Reset move fields to defaults
+    // 3. Reset move fields
     (*move).initialColumn   = -1;
     (*move).initialRow      = -1;
     (*move).capturePiece    = false;
@@ -29,8 +26,9 @@ bool parse_move(struct chess_move *move)
     (*move).promotion_piece = PIECE_QUEEN; 
 
     // 4. Handle Castling (0-0 or O-O)
+    // We check for '0' (number) or 'O' (letter)
     if (c == '0' || c == 'O') {
-        char expectedChar = c; // Expect the same char again
+        char expectedChar = c; 
         
         char dash = getc(stdin);
         char secondChar = getc(stdin);
@@ -42,16 +40,15 @@ bool parse_move(struct chess_move *move)
             char next = getc(stdin);
             if (next == '-') {
                 char thirdChar = getc(stdin); 
-                // FIX: Check against expectedChar (O or 0), not hardcoded '0'
                 if (thirdChar != expectedChar) {
-                    panicf("parse error: invalid castle 0-0-%c\n", thirdChar);
+                    panicf("parse error: invalid castle\n");
                 }
                 (*move).newColumn = 2; // Queenside (c-file)
             } else {
                 ungetc(next, stdin);
                 (*move).newColumn = 6; // Kingside (g-file)
             }
-            (*move).newRow = -1; // Determined later
+            (*move).newRow = -1; 
             return true;
         }
         panicf("parse error: invalid move starting with %c\n", c);
@@ -68,27 +65,24 @@ bool parse_move(struct chess_move *move)
             default: panicf("parse error: unknown piece %c\n", c);
         }
         
-        // Get the next character to check for 'x'
+        // Get next char. Check if it's 'x' (capture) or start of coords
         c = getc(stdin);
-
         if (c == 'x') {
             (*move).capturePiece = true;
-            c = getc(stdin); // Consume 'x', get next (file)
+            c = getc(stdin); // Consume 'x'
         }
     } else {
-        // Lowercase letter means Pawn move (e.g., "e4" or "exd5")
+        // Lowercase = Pawn
         (*move).piece_type = PIECE_PAWN;
-        // Keep 'c' because it is the file letter
+        // Keep 'c' as it is the file letter
     }
 
-    // 6. Parse Coordinates and Disambiguation
+    // 6. Parse Coordinates
     char buffer[5]; 
     int count = 0;
 
-    buffer[count] = c;
-    count++;
+    buffer[count++] = c;
     
-    // Read up to 4 more chars
     while (count < 5) {
         char next = getc(stdin);
         
@@ -101,27 +95,22 @@ bool parse_move(struct chess_move *move)
         bool isRank = (next >= '1' && next <= '8');
 
         if (isFile || isRank) {
-            buffer[count] = next;
-            count++;
+            buffer[count++] = next;
         } else {
             ungetc(next, stdin);
             break;
         }
     }
 
-    if (count < 2) {
-        panicf("parse error: move too short\n");
-    }
+    if (count < 2) panicf("parse error: move too short\n");
 
     char destRankChar = buffer[count-1];
     char destFileChar = buffer[count-2];
 
-    if (destRankChar < '1' || destRankChar > '8') panicf("parse error: invalid rank %c\n", destRankChar);
-    if (destFileChar < 'a' || destFileChar > 'h') panicf("parse error: invalid file %c\n", destFileChar);
-
     (*move).newRow    = destRankChar - '1';
     (*move).newColumn = destFileChar - 'a';
 
+    // Handle Disambiguation
     if (count == 3) {
         char hint = buffer[0];
         if (hint >= 'a' && hint <= 'h') (*move).initialColumn = hint - 'a';
@@ -142,7 +131,7 @@ bool parse_move(struct chess_move *move)
             case 'R': (*move).promotion_piece = PIECE_ROOK;  break;
             case 'B': (*move).promotion_piece = PIECE_BISHOP; break;
             case 'N': (*move).promotion_piece = PIECE_KNIGHT; break;
-            default: panicf("parse error: invalid promotion piece %c\n", p);
+            default: panicf("parse error: invalid promotion\n");
         }
     } else {
         ungetc(checkPromo, stdin);
