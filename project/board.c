@@ -86,7 +86,7 @@ void board_initialize(struct chess_board *board)
     board->enPassant = -1;
 }
 
-bool is_attackd(const struct chess_board *board, int row, int col, enum chess_player attacker)
+bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_player attacker)
 {
     // check pawns first
     if (attacker == PLAYER_WHITE)
@@ -266,7 +266,7 @@ bool is_in_check(const struct chess_board *board, enum chess_player player)
     enum chess_player attacker;
     if (player == PLAYER_WHITE) attacker = PLAYER_BLACK; else attacker = PLAYER_WHITE;
 
-    return is_attackd(board, kRow, kCol, attacker);
+    return UnderAttack(board, kRow, kCol, attacker);
 }
 
 void board_complete_move(const struct chess_board *board, struct chess_move *move)
