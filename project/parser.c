@@ -6,175 +6,184 @@ bool parse_move(struct chess_move *move)
 {
     char c;
 
-    // Get the first character of the move, ignoring any initial spaces.
-    do {
+    // Skip spaces
+    while (1) {
         c = getc(stdin);
-    } while (c == ' ');
+        if (c == EOF) return false;
 
-    // Check if we are at the end of input (blank line).
-    if (c == '\n' || c == '\r') {
-        return false;
+        // If we hit newline, there might be more input on next line
+        if (c == '\n' || c == '\r') {
+            // Check if there's more input
+            char next = getc(stdin);
+            if (next == EOF) return false;
+
+            // If next is also newline or EOF, end input
+            if (next == '\n' || next == '\r' || next == EOF) {
+                return false;
+            }
+
+            // Put it back and continue
+            ungetc(next, stdin);
+            continue;
+        }
+
+        if (c != ' ') break;
     }
 
-    // Reset move fields for this new move.
-    (*move).initialColumn   = -1;
-    (*move).initialRow      = -1;
-    (*move).capturePiece    = false;
-    (*move).promotion       = false;
-    (*move).castle          = false;
-    (*move).enPassant       = false;
-    (*move).promotion_piece = PIECE_QUEEN;  // default, used only if promotion == true
+    // Initialize move
+    (*move).initialColumn = -1;
+    (*move).initialRow = -1;
+    (*move).newColumn = -1;
+    (*move).newRow = -1;
+    (*move).capturePiece = false;
+    (*move).promotion = false;
+    (*move).castle = false;
+    (*move).enPassant = false;
+    (*move).promotion_piece = PIECE_QUEEN;
 
-    switch (c)
-    {
-        // ---------------------------
-        // Castling (you use 'C')
-        // Example: C--K (kingside), C--Q (queenside)
-        // ---------------------------
-        case 'C':
-        {
-            char dash1 = getc(stdin);   // should be '-'
-            char dash2 = getc(stdin);   // should be '-'
-            char side  = getc(stdin);   // 'K' or 'Q'
+    // Main parsing
+    switch (c) {
+        case 'O': {
+            // Castling
+            char dash1 = getc(stdin);
+            char o2 = getc(stdin);
 
-            if (dash1 != '-' || dash2 != '-') {
-                panicf("parse error: invalid castle format\n");
+            if (dash1 != '-' || o2 != 'O') {
+                panicf("parse error at character '%c'\n", dash1);
             }
 
             (*move).piece_type = PIECE_KING;
             (*move).castle = true;
 
-            if (side == 'K') {
-                (*move).newColumn = 6;  // final king file g
-                (*move).newRow    = -1; // filled in board_complete_move
-                return true;
+            // Check for O-O-O
+            char next = getc(stdin);
+            if (next == '-') {
+                char dash2 = getc(stdin);
+                char o3 = getc(stdin);
+                if (dash2 != '-' || o3 != 'O') {
+                    panicf("parse error at character '%c'\n", dash2);
+                }
+                (*move).newColumn = 2;  // queenside
+            } else {
+                // Put back if not whitespace
+                if (next != ' ' && next != '\n' && next != '\r') {
+                    ungetc(next, stdin);
+                }
+                (*move).newColumn = 6;  // kingside
             }
-            if (side == 'Q') {
-                (*move).newColumn = 2;  // final king file c
-                (*move).newRow    = -1;
-                return true;
-            }
-
-            panicf("parse error: castle must end in K or Q\n");
+            return true;
         }
 
-        // ---------------------------------
-        // Piece moves: K Q R B N
-        // Example: Nf3, Qd1, Bc4
-        // ---------------------------------
         case 'K':
         case 'Q':
         case 'R':
         case 'B':
-        case 'N':
-        {
+        case 'N': {
+            // Piece move
             switch (c) {
-                case 'K': (*move).piece_type = PIECE_KING;   break;
-                case 'Q': (*move).piece_type = PIECE_QUEEN;  break;
-                case 'R': (*move).piece_type = PIECE_ROOK;   break;
+                case 'K': (*move).piece_type = PIECE_KING; break;
+                case 'Q': (*move).piece_type = PIECE_QUEEN; break;
+                case 'R': (*move).piece_type = PIECE_ROOK; break;
                 case 'B': (*move).piece_type = PIECE_BISHOP; break;
                 case 'N': (*move).piece_type = PIECE_KNIGHT; break;
             }
 
-            // For this version, we only support simple moves like Nf3, Qh5 (no "Nxe5" etc.)
-            char file = getc(stdin);            // destination file
-            if (file < 'a' || file > 'h') {
-                panicf("parse error: invalid file '%c'\n", file);
+            char next = getc(stdin);
+
+            // Check for capture
+            if (next == 'x') {
+                (*move).capturePiece = true;
+                next = getc(stdin);
             }
 
-            char rank = getc(stdin);            // destination rank
-            if (rank < '1' || rank > '8') {
-                panicf("parse error: invalid rank '%c'\n", rank);
+            // Destination file
+            if (next < 'a' || next > 'h') {
+                panicf("parse error at character '%c'\n", next);
             }
 
-            (*move).newColumn = file - 'a';     // 'a'..'h' → 0..7
-            (*move).newRow    = rank - '1';     // '1'..'8' → 0..7
+            char fileChar = next;
 
-            // Eat the rest of the line (so next move starts fresh)
-            char tail = getc(stdin);
-            while (tail != '\n' && tail != '\r' && tail != EOF) {
-                tail = getc(stdin);
+            // Destination rank
+            char rankChar = getc(stdin);
+            if (rankChar < '1' || rankChar > '8') {
+                panicf("parse error at character '%c'\n", rankChar);
             }
+
+            (*move).newColumn = fileChar - 'a';
+            (*move).newRow = rankChar - '1';
 
             return true;
         }
 
-        // ---------------------------------
-        // Pawn moves: e4, exd5, e8=Q
-        // ---------------------------------
-        default:
-        {
-            // First char for pawn must be file letter.
-            if (c < 'a' || c > 'h') {
-                panicf("parse error at character '%c'\n", c);
-            }
+        default: {
+            // Check if pawn move (starts with a-h)
+            if (c >= 'a' && c <= 'h') {
+                (*move).piece_type = PIECE_PAWN;
 
-            (*move).piece_type = PIECE_PAWN;
-            char fileFrom = c;                  // starting file for the pawn
+                char next = getc(stdin);
 
-            char next = getc(stdin);            // could be 'x' or rank digit
+                // Check for capture
+                if (next == 'x') {
+                    (*move).capturePiece = true;
 
-            // --------- Pawn capture: exd5 ----------
-            if (next == 'x') {
-                (*move).capturePiece = true;
+                    char destFile = getc(stdin);
+                    if (destFile < 'a' || destFile > 'h') {
+                        panicf("parse error at character '%c'\n", destFile);
+                    }
 
-                char destFile = getc(stdin);    // destination file
-                if (destFile < 'a' || destFile > 'h') {
-                    panicf("parse error: invalid file '%c'\n", destFile);
+                    char destRank = getc(stdin);
+                    if (destRank < '1' || destRank > '8') {
+                        panicf("parse error at character '%c'\n", destRank);
+                    }
+
+                    (*move).newColumn = destFile - 'a';
+                    (*move).newRow = destRank - '1';
+                }
+                // Simple pawn move
+                else if (next >= '1' && next <= '8') {
+                    (*move).newColumn = c - 'a';
+                    (*move).newRow = next - '1';
+                }
+                else {
+                    panicf("parse error at character '%c'\n", next);
                 }
 
-                char destRank = getc(stdin);    // destination rank
-                if (destRank < '1' || destRank > '8') {
-                    panicf("parse error: invalid rank '%c'\n", destRank);
-                }
-
-                (*move).newColumn = destFile - 'a';
-                (*move).newRow    = destRank - '1';
-
-                // Optional promotion, like exd8=Q
+                // Check for promotion
                 char promo = getc(stdin);
-                if (promo == '=') {
-                    char pc = getc(stdin);      // promotion piece letter
-                    (*move).promotion = true;
-                    if      (pc == 'Q') (*move).promotion_piece = PIECE_QUEEN;
-                    else if (pc == 'R') (*move).promotion_piece = PIECE_ROOK;
-                    else if (pc == 'B') (*move).promotion_piece = PIECE_BISHOP;
-                    else if (pc == 'N') (*move).promotion_piece = PIECE_KNIGHT;
-                    else panicf("invalid promotion '%c'\n", pc);
-                } else if (promo != '\n' && promo != '\r') {
-                    // if it's not end-of-line, push it back for later
-                    ungetc(promo, stdin);
+                switch (promo) {
+                    case '=':
+                        (*move).promotion = true;
+                        promo = getc(stdin);
+                        // Fall through
+                    case 'Q':
+                    case 'R':
+                    case 'B':
+                    case 'N':
+                        if (!(*move).promotion && promo != '=') {
+                            (*move).promotion = true;
+                        }
+                        if ((*move).promotion) {
+                            switch (promo) {
+                                case 'Q': (*move).promotion_piece = PIECE_QUEEN; break;
+                                case 'R': (*move).promotion_piece = PIECE_ROOK; break;
+                                case 'B': (*move).promotion_piece = PIECE_BISHOP; break;
+                                case 'N': (*move).promotion_piece = PIECE_KNIGHT; break;
+                            }
+                        }
+                        break;
+                    default:
+                        // Put back if not whitespace
+                        if (promo != ' ' && promo != '\n' && promo != '\r' && promo != EOF) {
+                            ungetc(promo, stdin);
+                        }
+                        break;
                 }
-                // If promo was newline, we just end the move.
 
                 return true;
             }
 
-            // --------- Normal pawn move: e4 ----------
-            if (next >= '1' && next <= '8') {
-                (*move).newColumn = fileFrom - 'a';
-                (*move).newRow    = next - '1';
-
-                // Optional promotion, like e8=Q
-                char promo = getc(stdin);
-                if (promo == '=') {
-                    char pc = getc(stdin);
-                    (*move).promotion = true;
-                    if      (pc == 'Q') (*move).promotion_piece = PIECE_QUEEN;
-                    else if (pc == 'R') (*move).promotion_piece = PIECE_ROOK;
-                    else if (pc == 'B') (*move).promotion_piece = PIECE_BISHOP;
-                    else if (pc == 'N') (*move).promotion_piece = PIECE_KNIGHT;
-                    else panicf("invalid promotion '%c'\n", pc);
-                } else if (promo != '\n' && promo != '\r') {
-                    // if it's not end-of-line, push it back for next read
-                    ungetc(promo, stdin);
-                }
-                // If promo was newline, we just end the move.
-
-                return true;
-            }
-
-            panicf("parse error at character '%c'\n", next);
+            panicf("parse error at character '%c'\n", c);
+            return false;
         }
     }
 }
