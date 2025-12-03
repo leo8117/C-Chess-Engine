@@ -32,8 +32,8 @@ bool parse_move(struct chess_move *move)
     move->enPassant = false;
     move->promotion_piece = PIECE_QUEEN;
 
-    // check for castling (0-0 or O-O)
-    if (c == '0' || c == 'O')
+    // check for castling (O-O)
+    if (c == 'O')
     {
         char expected = c;
         char dash = getc(stdin);
