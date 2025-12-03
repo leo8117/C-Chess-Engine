@@ -5,8 +5,8 @@
 
 enum chess_player
 {
-    PLAYER_WHITE,
-    PLAYER_BLACK,
+PLAYER_WHITE,
+PLAYER_BLACK,
 };
 
 // Gets a lowercase string denoting the player.
@@ -14,12 +14,12 @@ const char *player_string(enum chess_player player);
 
 enum chess_piece
 {
-    PIECE_PAWN,
-    PIECE_KNIGHT,
-    PIECE_BISHOP,
-    PIECE_ROOK,
-    PIECE_QUEEN,
-    PIECE_KING,
+PIECE_PAWN,
+PIECE_KNIGHT,
+PIECE_BISHOP,
+PIECE_ROOK,
+PIECE_QUEEN,
+PIECE_KING,
 };
 
 // Gets a lowercase string denoting the piece type.
@@ -27,43 +27,34 @@ const char *piece_string(enum chess_piece piece);
 
 struct chess_board
 {
-    enum chess_player next_move_player;   // whose turn it is
+enum chess_player next_move_player;   // whose turn it is
 
-    // 8x8 board, [row][column], row 0 = rank 1, col 0 = file a
-    char squares[8][8];
+char squares[8][8];                  // the board: [row][column], 0..7
 
-    // castling rights
-    bool castleWhiteKingside;
-    bool castleWhiteQueenside;
-    bool castleBlackKingside;
-    bool castleBlackQueenside;
+bool castleWhiteKingside;            // can white still castle king-side
+bool castleWhiteQueenside;           // can white still castle queen-side
+bool castleBlackKingside;            // can black still castle king-side
+bool castleBlackQueenside;           // can black still castle queen-side
 
-    // en passant file (0–7) or -1 if none
-    int enPassant;
-
-    // TODO: what other fields are needed?
+int enPassantColumn;                 // file index (0..7) where en passant is possible, -1 if none
 };
 
 struct chess_move
 {
-    enum chess_piece piece_type;
+    enum chess_piece piece_type;         // which type of piece is moving
 
-    // starting square (-1 means "unknown" before completion)
-    int initialColumn;
-    int initialRow;
+    int initialColumn;                   // FIXED: initial (not inital)
+    int initialRow;                      // FIXED: initial (not inital)
 
-    // destination square
-    int newColumn;
-    int newRow;
+    int newColumn;                       // destination column (0..7)
+    int newRow;                          // destination row (0..7)
 
-    bool capturePiece;                 // true if this move is a capture
-    bool promotion;                    // true if this move promotes a pawn
-    enum chess_piece promotion_piece;  // what the pawn becomes if promoting
+    bool capturePiece;                   // true if this move is a capture
+    bool promotion;                      // true if this is a promotion move
+    bool castle;                         // true if this is a castling move
+    bool enPassant;                      // true if this capture is en passant
 
-    bool castle;                       // true if this is a castling move
-    bool enPassant;                    // true if capture is en passant (not fully used yet)
-
-    // TODO: what other fields are needed?
+    enum chess_piece promotion_piece;    // what piece we promote to (queen, rook, bishop, knight)
 };
 
 // Initializes the state of the board for a new chess game.
@@ -86,7 +77,7 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move);
 // - draw by stalemate
 void board_summarize(const struct chess_board *board);
 
-// Prints the board (for debugging / seeing moves update)
+// Print the board (for debugging and for the assignment output)
 void board_print(const struct chess_board *board);
 
 #endif
