@@ -2,15 +2,6 @@
 #include "panic.h"
 #include <stdio.h>
 
-int get_abs(int x)
-{
-    if (x < 0)
-    {
-        return -x;
-    }
-    return x;
-}
-
 const char *player_string(enum chess_player player)
 {
     if (player == PLAYER_WHITE)
@@ -38,7 +29,7 @@ void board_initialize(struct chess_board *board)
 {
     board->next_move_player = PLAYER_WHITE;
 
-    // clear the board first
+    // Set every square to empty first
     for (int i = 0; i < 8; i++)
     {
         for (int j = 0; j < 8; j++)
@@ -47,7 +38,7 @@ void board_initialize(struct chess_board *board)
         }
     }
 
-    // white pieces
+    // White pieces
     board->squares[0][0] = 'R'; 
     board->squares[0][1] = 'N'; 
     board->squares[0][2] = 'B';
@@ -57,13 +48,13 @@ void board_initialize(struct chess_board *board)
     board->squares[0][6] = 'N'; 
     board->squares[0][7] = 'R';
     
-    // white pawns
+    // White pawns
     for (int j = 0; j < 8; j++)
     {
         board->squares[1][j] = 'P';
     }
 
-    // black pieces
+    // Black pieces
     board->squares[7][0] = 'r'; 
     board->squares[7][1] = 'n'; 
     board->squares[7][2] = 'b';
@@ -73,7 +64,7 @@ void board_initialize(struct chess_board *board)
     board->squares[7][6] = 'n'; 
     board->squares[7][7] = 'r';
 
-    // black pawns
+    // Black pawns
     for (int j = 0; j < 8; j++)
     {
         board->squares[6][j] = 'p';
@@ -86,11 +77,13 @@ void board_initialize(struct chess_board *board)
     board->enPassant = -1;
 }
 
-bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_player attacker)
+// Check if a specific square is being attacked by the enemy
+bool is_square_attacked(const struct chess_board *board, int row, int col, enum chess_player attacker)
 {
-    // check pawns first
+    // Check for Pawn attacks
     if (attacker == PLAYER_WHITE)
     {
+        // White pawns attack from the row below (row - 1)
         int pRow = row - 1;
         if (pRow >= 0)
         {
@@ -100,6 +93,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
     }
     else
     {
+        // Black pawns attack from the row above (row + 1)
         int pRow = row + 1;
         if (pRow <= 7)
         {
@@ -108,17 +102,18 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
         }
     }
 
-    // check knights
+    // Check for Knight attacks (check all 8 spots manually to be safe)
     char knightChar;
     if (attacker == PLAYER_WHITE) knightChar = 'N'; else knightChar = 'n';
 
+    // Array of move offsets for a knight
     int kMoves[8][2] = { {2,1}, {2,-1}, {-2,1}, {-2,-1}, {1,2}, {1,-2}, {-1,2}, {-1,-2} };
     
     for (int i = 0; i < 8; i++)
     {
         int r = row + kMoves[i][0];
         int c = col + kMoves[i][1];
-        
+        // Make sure it doesnt go off board
         if (r >= 0 && r < 8 && c >= 0 && c < 8)
         {
             if (board->squares[r][c] == knightChar)
@@ -128,7 +123,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
         }
     }
 
-    // check king
+    // Check for King attacks
     char kingChar;
     if (attacker == PLAYER_WHITE) kingChar = 'K'; else kingChar = 'k';
 
@@ -144,7 +139,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
         }
     }
 
-    // check sliding pieces (rook, bishop, queen)
+    // Check for Sliding pieces 
     char rookChar, bishopChar, queenChar;
     if (attacker == PLAYER_WHITE)
     {
@@ -155,17 +150,17 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
         rookChar = 'r'; bishopChar = 'b'; queenChar = 'q';
     }
 
-    // straight lines up
+    // Check Straight Lines Up
     for (int r = row + 1; r < 8; r++)
     {
         char p = board->squares[r][col];
         if (p != '.')
         {
             if (p == rookChar || p == queenChar) return true;
-            break; 
+            break; // blocked
         }
     }
-    // down
+    // Down
     for (int r = row - 1; r >= 0; r--)
     {
         char p = board->squares[r][col];
@@ -175,7 +170,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
             break;
         }
     }
-    // right
+    // Right
     for (int c = col + 1; c < 8; c++)
     {
         char p = board->squares[row][c];
@@ -185,7 +180,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
             break;
         }
     }
-    // left
+    // Left
     for (int c = col - 1; c >= 0; c--)
     {
         char p = board->squares[row][c];
@@ -196,7 +191,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
         }
     }
 
-    // diagonals up and right
+    // Check Diagonals Up-Right
     for (int i = 1; row + i < 8 && col + i < 8; i++)
     {
         char p = board->squares[row + i][col + i];
@@ -206,7 +201,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
             break;
         }
     }
-    // up and left
+    // Up-Left
     for (int i = 1; row + i < 8 && col - i >= 0; i++)
     {
         char p = board->squares[row + i][col - i];
@@ -216,7 +211,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
             break;
         }
     }
-    // down and right
+    // Down-Right
     for (int i = 1; row - i >= 0 && col + i < 8; i++)
     {
         char p = board->squares[row - i][col + i];
@@ -226,7 +221,7 @@ bool UnderAttack(const struct chess_board *board, int row, int col, enum chess_p
             break;
         }
     }
-    // down and left
+    // Down-Left
     for (int i = 1; row - i >= 0 && col - i >= 0; i++)
     {
         char p = board->squares[row - i][col - i];
@@ -245,7 +240,7 @@ bool is_in_check(const struct chess_board *board, enum chess_player player)
     char kingChar;
     if (player == PLAYER_WHITE) kingChar = 'K'; else kingChar = 'k';
 
-    // find the king
+    // Find the king first
     int kRow = -1;
     int kCol = -1;
 
@@ -261,19 +256,21 @@ bool is_in_check(const struct chess_board *board, enum chess_player player)
         }
     }
 
+    // If king is missing, assume not in check
     if (kRow == -1) return false;
 
     enum chess_player attacker;
     if (player == PLAYER_WHITE) attacker = PLAYER_BLACK; else attacker = PLAYER_WHITE;
 
-    return UnderAttack(board, kRow, kCol, attacker);
+    return is_square_attacked(board, kRow, kCol, attacker);
 }
 
 void board_complete_move(const struct chess_board *board, struct chess_move *move)
 {
+    // If we already know the start square, just return
     if (move->initialRow != -1 && move->initialColumn != -1) return;
 
-    // special case for castling
+    // Special case for castling
     if (move->castle == true)
     {
         if (board->next_move_player == PLAYER_WHITE)
@@ -286,7 +283,7 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
             move->initialRow = 7;
             move->newRow = 7;
         }
-        move->initialColumn = 4;
+        move->initialColumn = 4; // King always starts at E
         return;
     }
 
@@ -298,7 +295,7 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
     int foundC = -1;
     int matchCount = 0;
 
-    // go through the board to find the piece
+    // Loop through every square to find the piece
     for (int r = 0; r < 8; r++)
     {
         for (int c = 0; c < 8; c++)
@@ -306,12 +303,12 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
             char p = board->squares[r][c];
             if (p == '.') continue;
 
-            // check if it's our piece
+            // Check if piece belongs to current player
             bool isWhite = (p >= 'A' && p <= 'Z');
             if (currentPlayer == PLAYER_WHITE && !isWhite) continue;
             if (currentPlayer == PLAYER_BLACK && isWhite) continue;
 
-            // match the piece type
+            // Check piece type
             enum chess_piece type;
             if (p == 'P' || p == 'p') type = PIECE_PAWN;
             else if (p == 'N' || p == 'n') type = PIECE_KNIGHT;
@@ -322,15 +319,15 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
 
             if (type != move->piece_type) continue;
 
-            // check if it matches the hint
+            // Check hints (disambiguation)
             if (move->initialRow != -1 && move->initialRow != r) continue;
             if (move->initialColumn != -1 && move->initialColumn != c) continue;
 
-            // check movement rules
+            // Check Move Rules
             int dr = targetR - r;
             int dc = targetC - c;
-            int absDr = get_abs(dr);
-            int absDc = get_abs(dc);
+            int absDr = dr; if (absDr < 0) absDr = -absDr; // Manual absolute value
+            int absDc = dc; if (absDc < 0) absDc = -absDc;
             bool logicOK = false;
 
             if (type == PIECE_KNIGHT)
@@ -364,10 +361,11 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
                 }
                 else
                 {
+                    // Normal push
                     if (dc == 0)
                     {
                         if (dr == forward) logicOK = true;
-                        // check double push
+                        // Double push check
                         int startRank;
                         if (currentPlayer == PLAYER_WHITE) startRank = 1; else startRank = 6;
                         if (r == startRank && dr == 2 * forward) logicOK = true;
@@ -377,9 +375,10 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
 
             if (logicOK)
             {
-                // make sure path isn't blocked
+                // Check if path is blocked
                 bool blocked = false;
                 
+                // Sliding pieces
                 if (type == PIECE_ROOK || type == PIECE_BISHOP || type == PIECE_QUEEN)
                 {
                     int stepR = 0; 
@@ -401,12 +400,13 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
                     }
                 }
                 
+                // Pawn path logic
                 if (type == PIECE_PAWN)
                 {
                     if (!move->capturePiece)
                     {
                         if (board->squares[targetR][targetC] != '.') blocked = true;
-                        if (get_abs(dr) == 2)
+                        if (absDr == 2)
                         {
                             int forward;
                             if (currentPlayer == PLAYER_WHITE) forward = 1; else forward = -1;
@@ -415,7 +415,7 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
                     }
                     else
                     {
-                        // en passant check
+                        // En Passant check
                         if (board->squares[targetR][targetC] == '.')
                         {
                             int epRank;
@@ -430,7 +430,7 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
 
                 if (!blocked)
                 {
-                    // simulate move to see if safe
+                    // Check if move puts us in check
                     struct chess_board temp = *board;
                     temp.squares[targetR][targetC] = temp.squares[r][c];
                     temp.squares[r][c] = '.';
@@ -461,17 +461,18 @@ void board_complete_move(const struct chess_board *board, struct chess_move *mov
 
 void board_apply_move(struct chess_board *board, const struct chess_move *move)
 {
-    // make a copy to check if move is legal
+    
+    // try the move on a temp board first to see if it causes Check
     struct chess_board temp = *board;
-    bool isLegal = true;
+    bool isLegal = true; // assume yes initially
 
+    // apply logic
     int r1 = move->initialRow;
     int c1 = move->initialColumn;
     int r2 = move->newRow;
     int c2 = move->newColumn;
     enum chess_player p = temp.next_move_player;
 
-    // apply move on temp board
     if (move->castle == true)
     {
         int row;
@@ -493,6 +494,7 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
             if (is_in_check(&t2, p)) isLegal = false;
         }
 
+        // simulate the move anyway to check final state, but mark illegal if blocked
         if (isLegal)
         {
             temp.squares[row][c2] = temp.squares[row][4];
@@ -514,7 +516,7 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
         temp.squares[r1][c1] = '.';
     }
 
-    // check if move was bad
+    // If simulated move results in check, it is Illegal
     if (isLegal == false || is_in_check(&temp, board->next_move_player))
     {
         if (move->castle)
@@ -534,7 +536,9 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
         }
     }
 
-    // move is valid apply to real board
+
+    // apply logic to the real board
+
     r1 = move->initialRow;
     c1 = move->initialColumn;
     r2 = move->newRow;
@@ -545,6 +549,7 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
     {
         int row;
         if (p == PLAYER_WHITE) row = 0; else row = 7;
+        // No checks needed here
 
         board->squares[row][c2] = board->squares[row][4];
         board->squares[row][4] = '.';
@@ -556,18 +561,18 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
     }
     else
     {
-        // handle en passant capture
+        // En Passant Capture
         if (move->piece_type == PIECE_PAWN && move->capturePiece && board->squares[r2][c2] == '.')
         {
             if (p == PLAYER_WHITE) board->squares[r2 - 1][c2] = '.';
             else board->squares[r2 + 1][c2] = '.';
         }
 
-        // move piece
+        // Normal Move
         board->squares[r2][c2] = board->squares[r1][c1];
         board->squares[r1][c1] = '.';
 
-        // handle promotion
+        // Promotion
         if (move->promotion)
         {
             char pc;
@@ -581,7 +586,7 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
         }
     }
 
-    // update castling flags
+    // Update castling rights
     if (r1 == 0 && c1 == 0) board->castleWhiteQueenside = false;
     if (r1 == 0 && c1 == 7) board->castleWhiteKingside = false;
     if (r1 == 7 && c1 == 0) board->castleBlackQueenside = false;
@@ -593,14 +598,16 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
         else { board->castleBlackKingside = false; board->castleBlackQueenside = false; }
     }
 
-    // set en passant
+    // En Passant Flag
     board->enPassant = -1;
-    if (move->piece_type == PIECE_PAWN && get_abs(r2 - r1) == 2)
+    int diffR = r2 - r1;
+    int absDiffR = diffR; if (absDiffR < 0) absDiffR = -absDiffR;
+    if (move->piece_type == PIECE_PAWN && absDiffR == 2)
     {
         board->enPassant = c1;
     }
 
-    // change turn
+    // Switch turns
     if (board->next_move_player == PLAYER_WHITE)
     {
         board->next_move_player = PLAYER_BLACK;
@@ -611,11 +618,12 @@ void board_apply_move(struct chess_board *board, const struct chess_move *move)
     }
 }
 
+// Check if current player has legal moves left
 bool has_any_legal_move(const struct chess_board *board)
 {
     enum chess_player p = board->next_move_player;
 
-    // check every square
+    // Loop through all squares to find our pieces
     for (int r1 = 0; r1 < 8; r1++)
     {
         for (int c1 = 0; c1 < 8; c1++)
@@ -635,7 +643,7 @@ bool has_any_legal_move(const struct chess_board *board)
             else if (piece == 'Q' || piece == 'q') type = PIECE_QUEEN;
             else type = PIECE_KING;
 
-            // try every move
+            // Try moving to every other square
             for (int r2 = 0; r2 < 8; r2++)
             {
                 for (int c2 = 0; c2 < 8; c2++)
@@ -662,10 +670,11 @@ bool has_any_legal_move(const struct chess_board *board)
                         if (p == PLAYER_BLACK && !destWhite) continue;
                     }
 
+                    // Reuse geometric checks
                     int dr = r2 - r1;
                     int dc = c2 - c1;
-                    int absDr = get_abs(dr);
-                    int absDc = get_abs(dc);
+                    int absDr = dr; if (absDr < 0) absDr = -absDr;
+                    int absDc = dc; if (absDc < 0) absDc = -absDc;
                     bool geomOK = false;
 
                     if (type == PIECE_KNIGHT)
@@ -698,6 +707,7 @@ bool has_any_legal_move(const struct chess_board *board)
 
                     if (!geomOK) continue;
 
+                    // Blockage Check
                     bool blocked = false;
                     if (type == PIECE_ROOK || type == PIECE_BISHOP || type == PIECE_QUEEN)
                     {
@@ -723,10 +733,17 @@ bool has_any_legal_move(const struct chess_board *board)
                     }
                     if (blocked) continue;
 
-                    // check if move is safe
+                    // Final Check
                     struct chess_board temp = *board;
                     temp.squares[r2][c2] = temp.squares[r1][c1];
                     temp.squares[r1][c1] = '.';
+                    
+                    // Handle En Passant in simulation for accuracy
+                    if (type == PIECE_PAWN && testMove.capturePiece && board->squares[r2][c2] == '.')
+                    {
+                        if (p == PLAYER_WHITE) temp.squares[r2 - 1][c2] = '.';
+                        else temp.squares[r2 + 1][c2] = '.';
+                    }
                     
                     if (is_in_check(&temp, p) == false)
                     {
@@ -741,7 +758,6 @@ bool has_any_legal_move(const struct chess_board *board)
 
 void board_summarize(const struct chess_board *board)
 {
-    // board_print(board); // uncomment for testing
     bool check = is_in_check(board, board->next_move_player);
     bool canMove = has_any_legal_move(board);
 
