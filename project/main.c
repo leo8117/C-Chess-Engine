@@ -10,7 +10,6 @@ int main()
     board_print(&board);          // show initial board
 
     struct chess_move move;
-
     while (parse_move(&move))
     {
 
